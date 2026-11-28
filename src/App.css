@@ -1,0 +1,5 @@
+main { max-width: 720px; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; }
+video { width: 100%; margin-top: 1rem; background: #000; }
+.timeline { display: grid; gap: .5rem; margin-top: 1rem; }
+.timeline label { display: grid; gap: .25rem; }
+.actions { display: flex; gap: .5rem; margin-top: 1rem; }
