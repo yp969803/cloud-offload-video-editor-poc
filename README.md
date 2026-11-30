@@ -67,3 +67,40 @@ Not built: browser-side video proxy building, audio mixing, compositing in the R
 ## Prototype tests (open `/#probes`)
 
 Browser capability matrix (test 2), in-browser 360p all-intra proxy build speed (test 1, pick a video), cloud round trip (test 5, needs `npm run server`). Run on each machine/browser and copy the JSON. Not run yet.
+
+## Test results by source quality
+
+Six 5-minute clips (H.264, from `test-videos/clips`, not in git): Big Buck Bunny 180p, 360p, 720p, 1080p and 4K (3840x2160 30 fps, MP3 audio), and Tears of Steel 1920x800. One machine: 4 cores, 16 GB, Chrome 156 in the in-app browser, no WebGPU adapter. "Cloud" is local docker ffmpeg plus local MinIO, not AWS, so read the numbers as relative.
+
+**Cloud proxy pipeline** (`node scripts/bench.mjs <clip>`, 360p all-intra, 10 s chunks, audio built in parallel):
+
+| Clip | First chunk | Total build | Speed | Proxy bitrate | Audio ready |
+|---|---|---|---|---|---|
+| 180p | 4.5 s | 47 s | 6.3x real time | 1.09 Mbps | 47 s |
+| 360p | 3.3 s | 55 s | 5.5x | 1.28 Mbps | 47 s |
+| 720p | 5.7 s | 89 s | 3.4x | 1.26 Mbps | 67 s |
+| 1080p | 10.8 s | 119 s | 2.5x | 1.26 Mbps | 62 s |
+| 1920x800 | 7.8 s | 146 s | 2.1x | 1.49 Mbps | 55 s |
+| 4K | 19.9 s | 436 s | 0.69x (slower than real time) | 1.48 Mbps | 46 s |
+
+Hash of the whole file took 0.2 to 1.6 s and the local upload 0.7 to 3.8 s per clip (local MinIO, not a real connection). Audio finished before the video on every clip except 180p, where both ended together.
+
+**Browser, WebCodecs** (360p all-intra proxy with audio, then audio alone; audio is Opus because this Chrome has no AAC encoder):
+
+| Clip | Video proxy | Speed | Proxy bitrate | Peak JS heap | Audio only |
+|---|---|---|---|---|---|
+| 180p | 79 s | 3.8x real time | 4.5 Mbps | 221 MB | 7 s (41x) |
+| 360p | 124 s | 2.4x | 5.7 Mbps | 260 MB | 11 s (26x) |
+| 720p | 129 s | 2.3x | 5.8 Mbps | 296 MB | 8 s (37x) |
+| 1080p | 257 s | 1.2x | 5.8 Mbps | 279 MB | 9 s (35x) |
+| 1920x800 | 267 s | 1.1x | 5.2 Mbps | 251 MB | 18 s (16x) |
+| 4K | **did not finish**: stopped by hand after more than 16 minutes (5-minute clip) | well under 1x | - | - | - |
+
+Capability probe (3840x2160 decode, 640x360 encode): H.264, VP9 and AV1 yes, HEVC no, AAC encode no, Opus encode yes, MP3 decode yes.
+
+What it shows:
+- The browser keeps ahead of playback up to 1080p on this machine, only just (1.1 to 1.2x), and cannot build a 4K proxy in a usable time. 4K needs the cloud on a machine like this. The cloud was also slower than real time on 4K (0.69x) on 4 shared cores.
+- Browser proxies came out at 4.5 to 5.8 Mbps although 2 Mbps was requested, 4 to 5 times the server's 1.1 to 1.5 Mbps. The doc's assumed 1.5 to 3 Mbps held for the cloud, not for the browser encoder.
+- Audio is cheap in both places (16 to 41x real time in the browser).
+- Not measured: seek latency, composite frame rate, other browsers and devices, WebGPU, real AWS.
+

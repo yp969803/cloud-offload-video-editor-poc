@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Input, Output, Conversion, BlobSource, BufferTarget, Mp4OutputFormat, ALL_FORMATS } from 'mediabunny'
+import { Input, Output, Conversion, BlobSource, BufferTarget, Mp4OutputFormat, ALL_FORMATS, canEncodeAudio } from 'mediabunny'
 
 const heap = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null) // Chrome only
 const SERVER = 'http://localhost:8787'
 
 // Test 1: speed and memory of the browser building a proxy
-async function convert(file, video, audio) {
+export async function convert(file, video, audio) {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
   const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() })
   const conv = await Conversion.init({ input, output, video, audio })
@@ -16,6 +16,16 @@ async function convert(file, video, audio) {
   try { await conv.execute() } finally { clearInterval(iv) }
   const s = (performance.now() - t0) / 1000, bytes = output.target.buffer.byteLength
   return { mediaSec: +dur.toFixed(1), encodeSec: +s.toFixed(1), xRealtime: +(dur / s).toFixed(2), MB: +(bytes / 1e6).toFixed(1), Mbps: +((bytes * 8) / dur / 1e6).toFixed(2), peakJsHeapMB: peak || null }
+}
+
+// Same codec choice as the real pipeline (src/poc/audio.js): AAC if the browser can encode it, else Opus.
+export async function runBench(f) {
+  const codec = (await canEncodeAudio('aac')) ? 'aac' : 'opus'
+  return {
+    audioCodec: codec,
+    proxy: await convert(f, { width: 640, height: 360, fit: 'contain', codec: 'avc', bitrate: 2_000_000, keyFrameInterval: 0 }, { codec }),
+    audioOnly: await convert(f, { discard: true }, { codec }),
+  }
 }
 
 async function probe() {
@@ -49,10 +59,7 @@ export default function Probes() {
     const v = await fn().catch((e) => ({ error: String(e) }))
     setRes((r) => ({ ...r, [k]: v }))
   }
-  const bench = (f) => async () => ({
-    proxy: await convert(f, { width: 640, height: 360, fit: 'contain', codec: 'avc', bitrate: 2_000_000, keyFrameInterval: 0 }, { codec: 'aac' }),
-    audioOnly: await convert(f, { discard: true }, { codec: 'aac' }),
-  })
+  const bench = (f) => async () => runBench(f)
   return (
     <div style={{ maxWidth: 760, margin: '2rem auto', padding: '0 1rem', textAlign: 'left' }}>
       <h2>Cardboard prototype tests</h2>

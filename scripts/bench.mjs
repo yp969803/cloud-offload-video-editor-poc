@@ -24,9 +24,10 @@ const stop = connect(doc, 'ws://localhost:8787/sync', WebSocket)
 await new Promise((r) => setTimeout(r, 800))
 const { assets } = maps(doc)
 const events = [] // [seconds since process start, chunks, status]
-let t0 = null
+let t0 = null, audioS = null // audioS: seconds after process start when the audio proxy became ready
 assets.observe(() => {
   const a = assets.get(hash)
+  if (a?.audio === 'ready' && t0 && audioS === null) audioS = sec(t0)
   if (a && t0 && (!events.length || events.at(-1)[1] !== a.chunks || events.at(-1)[2] !== a.status)) events.push([sec(t0), a.chunks, a.status])
 })
 
@@ -48,11 +49,13 @@ const a = assets.get(hash)
 const totalS = sec(t0)
 if (a?.status !== 'ready') { console.log('FAILED', a); process.exit(1) }
 
+const audioBytes = a.audio === 'ready' ? +(await fetch(`${S3}/${hash}/audio.m4a`, { method: 'HEAD' })).headers.get('content-length') : 0
 const m = a.manifest, sizes = []
 for (let i = 0; i < m.chunks; i++) sizes.push(+(await fetch(`${S3}/${hash}/seg-${String(i).padStart(4, '0')}.mp4`, { method: 'HEAD' })).headers.get('content-length'))
 stop()
 const firstChunkS = events.find((e) => e[1] >= 1)?.[0]
 console.log(JSON.stringify({ file, originalMB: +(size / 1e6).toFixed(1), hashS: +hashS.toFixed(2), uploadS: +uploadS.toFixed(2), firstChunkS, totalBuildS: +totalS.toFixed(1),
+  audio: a.audio, audioReadyS: audioS && +audioS.toFixed(1), audioKB: audioBytes / 1000 | 0,
   chunks: m.chunks, proxyMB: +(m.bytes / 1e6).toFixed(1), avgMbps: +m.avgMbps.toFixed(2),
   chunkKB: { min: Math.min(...sizes) / 1000 | 0, max: Math.max(...sizes) / 1000 | 0, last: sizes.at(-1) / 1000 | 0 },
   chunkTimeline: events.filter((e) => e[1] % 5 === 0 || e[2] !== 'processing').map((e) => `${e[0].toFixed(1)}s:${e[1]}`).join(' ') }, null, 2))
