@@ -3,6 +3,7 @@ import { Y, maps, guard, addTrack, addClip, moveClip, setClip, setTrack, moveTra
 import { connect } from './sync.js'
 import Player from './Player.jsx'
 import Compositor from './Compositor.jsx'
+import './poc.css'
 import { encodeAudio } from './audio.js'
 
 const API = 'http://localhost:8787', S3 = 'http://localhost:9000/media', PX = 12 // px per second
@@ -33,7 +34,7 @@ function useDoc() {
   return { doc, online }
 }
 
-const HEAD = 150 // px of the layer controls column
+const HEAD = 176 // px of the layer controls column
 
 // Ruler + playhead + one row per layer (top row = top layer). Drag a clip sideways to move it, up/down to change layer.
 function Timeline({ doc, selected, onSelect, t, onSeek }) {
@@ -60,37 +61,33 @@ function Timeline({ doc, selected, onSelect, t, onSeek }) {
     if (drag.current && g) moveClip(doc, drag.current.id, g.start, g.track)
     drag.current = last.current = null; setGhost(null)
   }
-  const btn = { padding: '0 4px', fontSize: 11, lineHeight: '16px', cursor: 'pointer' }
   return (
-    <div style={{ border: '1px solid #8884', borderRadius: 6, padding: 8, overflowX: 'auto' }}>
-      {rows.length === 0 && <i>No tracks yet. Add one.</i>}
-      <div style={{ position: 'relative', minWidth: HEAD + W }}>
-        <div onClick={(e) => onSeek((e.clientX - e.currentTarget.getBoundingClientRect().left) / PX)}
-          style={{ marginLeft: HEAD, height: 20, position: 'relative', cursor: 'pointer', borderBottom: '1px solid #8886', fontSize: 10 }}>
+    <div className="card tl">
+      {rows.length === 0 && <div className="empty" style={{ margin: 14 }}>No layers yet. Click "Add layer", then upload a video.</div>}
+      <div className="tl-inner" style={{ minWidth: HEAD + W }}>
+        <div className="tl-ruler" style={{ marginLeft: HEAD }} onClick={(e) => onSeek((e.clientX - e.currentTarget.getBoundingClientRect().left) / PX)}>
           {Array.from({ length: Math.floor(W / PX / 5) + 1 }, (_, k) => (
-            <span key={k} style={{ position: 'absolute', left: k * 5 * PX, borderLeft: '1px solid #8886', paddingLeft: 2, height: 20 }}>{Math.floor((k * 5) / 60)}:{String((k * 5) % 60).padStart(2, '0')}</span>
+            <span key={k} className="tl-tick" style={{ left: k * 5 * PX }}>{Math.floor((k * 5) / 60)}:{String((k * 5) % 60).padStart(2, '0')}</span>
           ))}
         </div>
         {rows.map(([tid, tr]) => (
-          <div key={tid} data-tid={tid} style={{ display: 'flex', alignItems: 'center', height: 44, borderBottom: '1px solid #8882', background: tr.locked ? '#8881' : 'none' }}>
-            <div style={{ width: HEAD, fontSize: 12 }}>
-              <b>{tr.name}</b>{' '}
-              <button style={btn} title={tr.hidden ? 'Show layer' : 'Hide layer'} onClick={() => setTrack(doc, tid, { hidden: !tr.hidden })}>{tr.hidden ? 'show' : 'hide'}</button>
-              <button style={btn} title={tr.locked ? 'Unlock layer' : 'Lock layer'} onClick={() => setTrack(doc, tid, { locked: !tr.locked })}>{tr.locked ? 'unlock' : 'lock'}</button>
-              <button style={btn} title="Move layer up" onClick={() => moveTrack(doc, tid, 1)}>▲</button>
-              <button style={btn} title="Move layer down" onClick={() => moveTrack(doc, tid, -1)}>▼</button>
+          <div key={tid} data-tid={tid} className={`tl-row${tr.locked ? ' locked' : ''}`}>
+            <div className="tl-head" style={{ width: HEAD }}>
+              <b>{tr.name}</b>
+              <button className={tr.hidden ? 'active' : ''} title={tr.hidden ? 'Show layer' : 'Hide layer'} onClick={() => setTrack(doc, tid, { hidden: !tr.hidden })}>{tr.hidden ? 'show' : 'hide'}</button>
+              <button className={tr.locked ? 'active' : ''} title={tr.locked ? 'Unlock layer' : 'Lock layer'} onClick={() => setTrack(doc, tid, { locked: !tr.locked })}>{tr.locked ? 'unlock' : 'lock'}</button>
+              <button title="Move layer up" onClick={() => moveTrack(doc, tid, 1)}>▲</button>
+              <button title="Move layer down" onClick={() => moveTrack(doc, tid, -1)}>▼</button>
             </div>
-            <div style={{ position: 'relative', flex: 1, height: 36, opacity: tr.hidden ? 0.35 : 1 }}>
+            <div className="tl-lane" style={{ opacity: tr.hidden ? 0.35 : 1 }}>
               {[...clips.entries()].filter(([id, c]) => (ghost?.id === id ? ghost.track : c.track) === tid).map(([id, c]) => {
                 const a = assets.get(c.hash), start = ghost?.id === id ? ghost.start : c.start
                 const ready = a?.status === 'ready', playable = (a?.chunks || 0) > 0
                 return (
                   <div key={id} onPointerDown={(e) => down(e, id, c)} onPointerMove={move} onPointerUp={up}
                     title={a ? `${a.name}: ${a.status} (${a.chunks} chunks)` : 'unknown asset'}
-                    style={{ position: 'absolute', left: start * PX, width: Math.max(8, c.dur * PX), height: 36, boxSizing: 'border-box',
-                      background: ready ? '#3b82f6' : playable ? '#f59e0b' : '#9ca3af', color: '#fff', fontSize: 12, padding: '2px 6px',
-                      overflow: 'hidden', whiteSpace: 'nowrap', cursor: tr.locked ? 'not-allowed' : 'grab', touchAction: 'none',
-                      outline: selected === id ? '2px solid #111' : 'none', borderRadius: 4 }}>
+                    className={`tl-clip${ready ? ' ready' : playable ? ' part' : ''}${selected === id ? ' sel' : ''}${tr.locked ? ' locked' : ''}${ghost?.id === id ? ' drag' : ''}`}
+                    style={{ left: start * PX, width: Math.max(8, c.dur * PX) }}>
                     {a?.name || id}{!ready && ` · ${a?.status || '?'}`}
                   </div>
                 )
@@ -98,7 +95,11 @@ function Timeline({ doc, selected, onSelect, t, onSeek }) {
             </div>
           </div>
         ))}
-        <div style={{ position: 'absolute', top: 0, bottom: 0, left: HEAD + t * PX, width: 2, background: '#dc2626', pointerEvents: 'none' }} />
+        <div className="playhead" style={{ left: HEAD + t * PX }} />
+      </div>
+      <div className="legend">
+        <span><i style={{ background: 'var(--clip)' }} />ready</span><span><i style={{ background: 'var(--clip-part)' }} />playable, still building</span><span><i style={{ background: 'var(--clip-wait)' }} />uploading</span>
+        <span>Click the ruler to seek · drag clips · up/down to change layer</span>
       </div>
     </div>
   )
@@ -150,48 +151,64 @@ export default function Poc() {
   }
 
   const vlist = [...versions.entries()].sort((a, b) => b[1].ts - a[1].ts)
+  const fmt = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: 16, fontFamily: 'system-ui', textAlign: 'left' }}>
-      <h2 style={{ margin: 0 }}>Cardboard POC</h2>
-      <p style={{ margin: '4px 0 12px', fontSize: 13 }}>
-        Sync: <b style={{ color: online ? '#16a34a' : '#dc2626' }}>{online ? 'connected' : 'offline'}</b> ·
-        Timeline: <b style={{ color: errs.length ? '#dc2626' : '#16a34a' }}>{errs.length ? `${errs.length} problems` : 'valid'}</b> · {msg}
-      </p>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-        <label><input type="file" accept="video/*" onChange={onFile} /></label>
-        <label style={{ fontSize: 13 }}>Run work in{' '}
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="auto">Auto (browser if it can, else cloud)</option><option value="browser">Browser only</option><option value="cloud">Cloud only</option>
-          </select>
-        </label>
-        <button onClick={() => addTrack(doc, `V${tracks.size + 1}`)}>Add track</button>
-        <button onClick={() => snapshot(doc, prompt('Version name', 'Client cut') || 'Version')}>Save version</button>
+    <div className="poc"><div className="poc-wrap">
+      <div className="poc-head">
+        <h1>Cardboard <span className="sub">POC</span></h1>
+        <span className={`pill${online ? '' : ' bad'}`}>Sync {online ? 'connected' : 'offline'}</span>
+        <span className={`pill${errs.length ? ' bad' : ''}`}>Timeline {errs.length ? `${errs.length} problems` : 'valid'}</span>
+        <div className="status" role="status">{msg}</div>
       </div>
-      <Timeline doc={doc} selected={sel} onSelect={setSel} t={t} onSeek={onSeek} />
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, marginTop: 12 }}>
-        <div>
-          <b>Composite preview</b>
-          <Compositor clips={clips} tracks={tracks} assets={assets} t={t} setT={setT} base={`${S3}/proxy360/v1`} />
-          {clip && (
-            <div style={{ fontSize: 13, display: 'flex', gap: 12, margin: '6px 0 12px' }}>
-              <label>opacity {Math.round((clip.opacity ?? 1) * 100)}% <input type="range" min="0" max="1" step="0.05" value={clip.opacity ?? 1} onChange={(e) => setClip(doc, sel, { opacity: +e.target.value })} /></label>
-              <label>scale {Math.round((clip.scale ?? 1) * 100)}% <input type="range" min="0.1" max="1" step="0.05" value={clip.scale ?? 1} onChange={(e) => setClip(doc, sel, { scale: +e.target.value })} /></label>
-            </div>
-          )}
-          <b>Single clip (engine)</b>
-        <Player mode={mode} seek={seek} hash={clip?.hash} chunks={asset?.chunks || 0} ready={asset?.status === 'ready'} audio={asset?.audio === 'ready'} base={`${S3}/proxy360/v1`} />
-        </div>
-        <div>
-          <b>Versions</b> <small>(timeline only, no media copied)</small>
-          {vlist.length === 0 && <div style={{ fontSize: 13 }}><i>none yet</i></div>}
-          {vlist.map(([id, v]) => (
-            <div key={id} style={{ fontSize: 13, display: 'flex', justifyContent: 'space-between', gap: 6, padding: '2px 0' }}>
-              <span>{v.name} <small>{new Date(v.ts).toLocaleTimeString()} · {Object.keys(v.clips).length} clips</small></span>
-              <button onClick={() => restore(doc, id)}>Restore</button>
-            </div>
+      <div className="toolbar">
+        <label className="btn primary"><input type="file" accept="video/*" onChange={onFile} />Upload video</label>
+        <button onClick={() => addTrack(doc, `V${tracks.size + 1}`)}>Add layer</button>
+        <button onClick={() => snapshot(doc, prompt('Version name', 'Client cut') || 'Version')}>Save version</button>
+        <span className="spacer" />
+        <span className="seg-label">Run work in</span>
+        <div className="seg" role="group" aria-label="Where work runs">
+          {[['auto', 'Auto', 'Browser when the device can, else cloud'], ['browser', 'Browser', 'Browser only, never falls back'], ['cloud', 'Cloud', 'Cloud only, never uses the browser']].map(([k, label, tip]) => (
+            <button key={k} className={mode === k ? 'on' : ''} title={tip} aria-pressed={mode === k} onClick={() => setMode(k)}>{label}</button>
           ))}
         </div>
       </div>
-    </div>
+      <Timeline doc={doc} selected={sel} onSelect={setSel} t={t} onSeek={onSeek} />
+      <div className="grid">
+        <div className="stack">
+          <div className="card">
+            <h3>Composite preview</h3>
+            <Compositor clips={clips} tracks={tracks} assets={assets} t={t} setT={setT} base={`${S3}/proxy360/v1`} fmt={fmt} />
+            {clip ? (
+              <div className="inspector">
+                <div className="title"><b>{asset?.name || sel}</b> <small>selected clip · {fmt(clip.dur)} long · on {tracks.get(clip.track)?.name}</small></div>
+                <label className="field">Opacity {Math.round((clip.opacity ?? 1) * 100)}%
+                  <input type="range" min="0" max="1" step="0.05" value={clip.opacity ?? 1} onChange={(e) => setClip(doc, sel, { opacity: +e.target.value })} /></label>
+                <label className="field">Scale {Math.round((clip.scale ?? 1) * 100)}%
+                  <input type="range" min="0.1" max="1" step="0.05" value={clip.scale ?? 1} onChange={(e) => setClip(doc, sel, { scale: +e.target.value })} /></label>
+              </div>
+            ) : <p className="muted" style={{ margin: '10px 0 0' }}>Select a clip on the timeline to adjust its opacity and scale.</p>}
+          </div>
+          <details className="card">
+            <summary>Single clip and Rust engine</summary>
+            <div style={{ marginTop: 10 }}>
+              <Player mode={mode} seek={seek} hash={clip?.hash} chunks={asset?.chunks || 0} ready={asset?.status === 'ready'} audio={asset?.audio === 'ready'} base={`${S3}/proxy360/v1`} />
+            </div>
+          </details>
+        </div>
+        <div className="card" style={{ alignSelf: 'start' }}>
+          <h3>Versions</h3>
+          <small>Timeline only, no media copied</small>
+          {vlist.length === 0 && <p className="muted" style={{ margin: '10px 0 0' }}>None yet. Click "Save version".</p>}
+          <div style={{ marginTop: 6 }}>
+            {vlist.map(([id, v]) => (
+              <div key={id} className="ver">
+                <span><b>{v.name}</b><small>{new Date(v.ts).toLocaleTimeString()} · {Object.keys(v.clips).length} clips</small></span>
+                <button onClick={() => restore(doc, id)}>Restore</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div></div>
   )
 }

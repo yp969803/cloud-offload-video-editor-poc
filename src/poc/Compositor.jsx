@@ -6,7 +6,7 @@ const seg = (base, hash, i) => `${base}/${hash}/seg-${String(i).padStart(4, '0')
 // Draws every visible clip under the playhead into one canvas, bottom layer first, with per-clip opacity and scale.
 // Owns a clock while playing; the playhead `t` is pushed up with setT. Audio: only the top clip's audio plays (no mixing).
 // shortcut: one hidden <video> per active clip, so a short blank can show when a clip moves to its next 10 s chunk (move to MSE or frame cache later).
-export default function Compositor({ clips, tracks, assets, t, setT, base }) {
+export default function Compositor({ clips, tracks, assets, t, setT, base, fmt = (n) => n.toFixed(1) }) {
   const canvas = useRef(), audio = useRef()
   const [playing, setPlaying] = useState(false)
   const [n, setN] = useState(0) // layers drawn, for the label
@@ -72,10 +72,13 @@ export default function Compositor({ clips, tracks, assets, t, setT, base }) {
 
   return (
     <div>
-      <canvas ref={canvas} width={W} height={H} style={{ width: '100%', background: '#000', display: 'block' }} />
+      <canvas ref={canvas} width={W} height={H} className="screen" />
       <audio ref={audio} crossOrigin="anonymous" />
-      <button onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</button>{' '}
-      <small>{n} layer{n === 1 ? '' : 's'} at {t.toFixed(1)} s · composited bottom to top</small>
+      <div className="transport">
+        <button className="primary" style={{ minWidth: 72 }} onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</button>
+        <span className="time">{fmt(t)}</span>
+        <small>{n} layer{n === 1 ? '' : 's'} composited, bottom to top</small>
+      </div>
     </div>
   )
 }

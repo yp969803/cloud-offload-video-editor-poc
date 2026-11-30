@@ -68,14 +68,14 @@ export default function EnginePanel({ videoRef, mode = 'auto' }) {
     </label>
   )
   return (
-    <div style={{ marginTop: 12, borderTop: '1px solid #8884', paddingTop: 8 }}>
+    <div style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
       <b>Rust engine</b> <small>WebGPU: {gpu === null ? 'checking' : gpu ? 'available' : 'no adapter (cloud fallback)'}</small>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8 }}>{s('tx', -1, 1, 0.05)}{s('ty', -1, 1, 0.05)}{s('scale', 0.1, 1.5, 0.05)}{s('opacity', 0, 1, 0.05)}</div>
       <button onClick={() => run(false)}>Render this frame</button> <button onClick={() => run(true)}>Compare with cloud</button>
       <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
         <canvas ref={a} style={{ width: '50%', background: '#111' }} /><canvas ref={b} style={{ width: '50%', background: '#111' }} />
       </div>
-      <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>{out}</pre>
+      {out && <pre>{out}</pre>}
     </div>
   )
 }

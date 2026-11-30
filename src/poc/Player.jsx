@@ -21,8 +21,8 @@ export default function Player({ hash, chunks, ready, audio, base, seek, onTime,
   }, [seek?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   // playback caught up with the encoder: continue as soon as the next chunk lands
   useEffect(() => { if (waiting && i + 1 < chunks) { setI(i + 1); setWaiting(false) } }, [chunks, waiting, i])
-  if (!hash) return <div style={{ minHeight: 200, display: 'grid', placeItems: 'center', border: '1px dashed #8886' }}>Select a clip to play its proxy</div>
-  if (!chunks) return <div style={{ minHeight: 200, display: 'grid', placeItems: 'center', border: '1px dashed #8886' }}>No chunk yet, still processing...</div>
+  if (!hash) return <div className="empty">Select a clip on the timeline to play its proxy</div>
+  if (!chunks) return <div className="empty">No chunk yet, still processing...</div>
   // The video chunks are muted; the separate audio proxy plays alongside and is re-synced to the video clock.
   // shortcut: autoplay may be blocked until the first click on play.
   const sync = (hard) => { const t = i * SEG + (v.current?.currentTime || 0); if (a.current && (hard || Math.abs(a.current.currentTime - t) > 0.3)) a.current.currentTime = t }
