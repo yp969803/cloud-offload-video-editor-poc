@@ -31,7 +31,9 @@ Proxy chunks: all-intra 360p, 10 s each, at `proxy360/v1/<sha256>/seg-NNNN.mp4`.
 
 Rust/wgpu engine (`engine/`): one crate, WASM+WebGPU in the browser and native `engine-cli` on the server (`/render-frame`). Build with `npm run engine` (needs rustup, `wasm32-unknown-unknown`, `wasm-bindgen-cli`; `engine/.cargo/config.toml` points at the USTC crates mirror because crates.io was unreachable here, delete it if you can reach crates.io). In the player, "Compare with cloud" renders the frame both ways and prints the pixel diff. No WebGPU adapter means it renders in the cloud instead.
 
-Not built: browser-side proxy building, audio proxy, auth.
+Audio: the browser builds a 96 kbps audio proxy with WebCodecs (AAC, else Opus) while the original uploads, then PUTs it to `proxy360/v1/<hash>/audio.m4a`. If the browser cannot, the server builds it with ffmpeg. The player plays it beside the muted video chunks. Not run end to end yet.
+
+Not built: browser-side video proxy building, auth.
 `shortcut:` whole-file hashing and single-PUT upload (fine under about 1 GB); chunk playback swaps `<video src>` (small gaps possible, move to MSE).
 
 ## What is tested

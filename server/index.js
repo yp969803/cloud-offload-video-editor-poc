@@ -36,7 +36,7 @@ const ffmpeg = (dir, args) => hasFfmpeg
   : spawn('docker', ['run', '--rm', '-v', `${dir}:/w`, '-w', '/w', '-u', `${process.getuid()}`, 'jrottenberg/ffmpeg:6.1-alpine', ...args])
 
 const jobs = new Map()
-async function process_(hash) {
+async function process_(hash, browserAudio) {
   if (jobs.has(hash)) return
   jobs.set(hash, true)
   const dir = path.join(WORK, hash)
@@ -49,6 +49,16 @@ async function process_(hash) {
     const obj = await send(new GetObjectCommand({ Bucket: BUCKET, Key: `originals/${hash}` }))
     await pipeline(obj.Body, fs.createWriteStream(path.join(dir, 'in')))
     setAsset({ status: 'processing', chunks: 0 })
+    // Audio proxy: one continuous encode (no segment seams) in parallel with the video. Skipped when the browser already built it.
+    const audioP = browserAudio ? Promise.resolve(setAsset({ audio: 'ready' })) : (async () => {
+      const a = ffmpeg(dir, ['-y', '-i', 'in', '-vn', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', 'audio.m4a'])
+      a.stderr.resume()
+      // a non-zero exit also covers files with no audio track
+      if ((await new Promise((r) => a.on('close', r))) !== 0) return setAsset({ audio: 'none' })
+      // shortcut: published as one file when the encode finishes (not in pieces as it goes); fine while audio encodes far faster than real time
+      await send(new PutObjectCommand({ Bucket: BUCKET, Key: `${PROXY}/${hash}/audio.m4a`, Body: fs.readFileSync(path.join(dir, 'audio.m4a')), ContentType: 'audio/mp4' }))
+      setAsset({ audio: 'ready' })
+    })()
     // All-intra (-g 1): every frame decodes alone, so segments cut exactly every SEG seconds and seeks are fast.
     const p = ffmpeg(dir, ['-y', '-i', 'in', '-an', '-vf', 'scale=-2:360', '-c:v', 'libx264', '-preset', 'veryfast', '-g', '1', '-crf', '28',
       '-f', 'segment', '-segment_time', String(SEG), '-reset_timestamps', '1', '-segment_format_options', 'movflags=+faststart', 'seg-%04d.mp4'])
@@ -75,6 +85,7 @@ async function process_(hash) {
     const secs = (Date.now() - t0) / 1000
     const manifest = { hash, chunkSeconds: SEG, chunks: done, bytes, encodeSeconds: secs, avgMbps: (bytes * 8) / (done * SEG) / 1e6 }
     await send(new PutObjectCommand({ Bucket: BUCKET, Key: `${PROXY}/${hash}/manifest.json`, Body: JSON.stringify(manifest), ContentType: 'application/json' }))
+    await audioP
     setAsset({ status: 'ready', chunks: done, manifest })
     console.log(`[${hash.slice(0, 8)}] ready`, manifest)
   } catch (e) {
@@ -99,12 +110,14 @@ const server = http.createServer(async (req, res) => {
       if (!/^[0-9a-f]{64}$/.test(hash || '')) return json({ error: 'bad hash' }, 400)
       maps(doc).assets.set(hash, { name: String(name || hash).slice(0, 120), status: 'uploading', chunks: 0 })
       const url = await getSignedUrl(s3, new PutObjectCommand({ Bucket: BUCKET, Key: `originals/${hash}` }), { expiresIn: 600 })
-      return json({ url })
+      // the browser may upload its own audio proxy next to the video chunks
+      const audioUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: BUCKET, Key: `${PROXY}/${hash}/audio.m4a`, ContentType: 'audio/mp4' }), { expiresIn: 600 })
+      return json({ url, audioUrl })
     }
     if (req.method === 'POST' && req.url === '/process') {
-      const { hash } = await body(req)
+      const { hash, audio } = await body(req)
       if (!/^[0-9a-f]{64}$/.test(hash || '')) return json({ error: 'bad hash' }, 400)
-      process_(hash) // runs in background; progress flows through the shared doc
+      process_(hash, audio === true) // runs in background; progress flows through the shared doc
       return json({ started: true })
     }
     if (req.method === 'POST' && req.url.startsWith('/render-frame')) {

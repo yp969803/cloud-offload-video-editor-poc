@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Y, maps, guard, addTrack, addClip, moveClip, snapshot, restore, validate } from './timeline.js'
 import { connect } from './sync.js'
 import Player from './Player.jsx'
+import { encodeAudio } from './audio.js'
 
 const API = 'http://localhost:8787', S3 = 'http://localhost:9000/media', PX = 12 // px per second
 
@@ -95,11 +96,13 @@ export default function Poc() {
       const id = `c${Date.now().toString(36)}`
       addClip(doc, id, { track: tid, hash, start: end, dur, in: 0 }) // editable before upload finishes
       setMsg('uploading...')
-      const { url } = await (await fetch(`${API}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash, name: f.name }) })).json()
-      const put = await fetch(url, { method: 'PUT', body: f })
+      const { url, audioUrl } = await (await fetch(`${API}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash, name: f.name }) })).json()
+      // audio proxy is built in the browser while the original uploads; null means the cloud builds it instead
+      const audioTask = encodeAudio(f).then(async (blob) => blob && (await fetch(audioUrl, { method: 'PUT', body: blob })).ok)
+      const [put, browserAudio] = await Promise.all([fetch(url, { method: 'PUT', body: f }), audioTask.catch(() => false)])
       if (!put.ok) throw new Error(`upload failed ${put.status}`)
-      await fetch(`${API}/process`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash }) })
-      setMsg('uploaded; proxies building in the cloud')
+      await fetch(`${API}/process`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash, audio: !!browserAudio }) })
+      setMsg(`uploaded; video proxies building in the cloud, audio ${browserAudio ? 'built in the browser' : 'built in the cloud'}`)
     } catch (err) { setMsg(`error: ${err.message}`) }
   }
 
@@ -118,7 +121,7 @@ export default function Poc() {
       </div>
       <Timeline doc={doc} selected={sel} onSelect={setSel} />
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, marginTop: 12 }}>
-        <Player hash={clip?.hash} chunks={asset?.chunks || 0} ready={asset?.status === 'ready'} base={`${S3}/proxy360/v1`} />
+        <Player hash={clip?.hash} chunks={asset?.chunks || 0} ready={asset?.status === 'ready'} audio={asset?.audio === 'ready'} base={`${S3}/proxy360/v1`} />
         <div>
           <b>Versions</b> <small>(timeline only, no media copied)</small>
           {vlist.length === 0 && <div style={{ fontSize: 13 }}><i>none yet</i></div>}
