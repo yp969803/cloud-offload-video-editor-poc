@@ -45,7 +45,7 @@
 
 /* timeline */
 .tl { overflow-x: auto; padding: 0; }
-.tl-inner { position: relative; }
+.tl-inner { position: relative; user-select: none; -webkit-user-select: none; }
 .tl-ruler { height: 26px; position: relative; cursor: pointer; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); user-select: none; }
 .tl-tick { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--line); padding: 5px 0 0 4px; }
 .tl-row { display: flex; align-items: center; height: 48px; border-bottom: 1px solid var(--line); }

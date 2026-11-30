@@ -42,6 +42,12 @@ Run-location toggle (toolbar, `/#poc`): Auto (browser when the device can, else 
 Not built: browser-side video proxy building, audio mixing, compositing in the Rust engine / export, auth.
 `shortcut:` whole-file hashing and single-PUT upload (fine under about 1 GB); chunk playback swaps `<video src>` (small gaps possible, move to MSE).
 
+## Demo: two tabs editing the same project
+
+![Two browser tabs editing the same project live](docs/collab-two-tabs.gif)
+
+19 s recording ([MP4](docs/collab-two-tabs.mp4)): Tab A adds a layer, Tab B drags a clip up to it, Tab A hides a layer, Tab B locks one, and each edit shows up in the other tab. Recorded from a headless Chrome at about 5.7 frames per second, so it plays step by step. The cursor dot and caption bar are added by the recording page, not the app.
+
 ## What is tested
 
 | Area | Test | Result |
