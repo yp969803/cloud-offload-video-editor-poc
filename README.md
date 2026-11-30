@@ -43,7 +43,7 @@ Six 5-minute H.264 clips, 180p to 4K. One machine: 4 cores, 16 GB, Chrome 156, n
 
 How fast each side builds the proxy, compared with real time (higher is better, above 1× means it keeps ahead of playback):
 
-| Clip | "Cloud" (local docker ffmpeg) | Browser (WebCodecs) |
+| Clip | "Cloud" (local docker ffmpeg) | Browser (Chrome 156, WebCodecs) |
 |---|---|---|
 | 180p | 6.3× | 3.8× |
 | 360p | 5.5× | 2.4× |
@@ -58,8 +58,8 @@ How fast each side builds the proxy, compared with real time (higher is better, 
 | Proxy bitrate | ffmpeg 1.1 to 1.5 Mbps, browser 4.5 to 5.8 Mbps, with 2 Mbps requested |
 | Audio | Browser encodes at 16 to 41× real time. On the server it was ready before the video on 5 of 6 clips. Stays in sync within about 0.1 s |
 | Concurrent edits | 5 users, 2,000 clips, 20 rounds: always valid, always converged |
-| Seeking | 24 to 55 ms inside a loaded chunk, 84 to 168 ms to a new chunk (worst case 587 ms) |
-| Six layers at once | No dropped frames, 9.5 ms to draw each composite frame |
+| Seeking (in the browser, Chrome 156) | 24 to 55 ms inside a loaded chunk, 84 to 168 ms to a new chunk (worst case 587 ms). New chunks came from local storage, so no network time is included |
+| Six layers at once (in the browser, Chrome 156) | No dropped frames, 9.5 ms to draw each composite frame. This is draw time, not the on-screen frame rate |
 | Render engine | 308 KB of WASM (68 KB gzipped). Server output is byte-identical to the native build |
 
 ## What I'd do next
