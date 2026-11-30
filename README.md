@@ -37,6 +37,8 @@ Timeline and layers: a time ruler, a playhead (click the ruler to seek, it follo
 
 Compositing: the Composite preview draws every visible clip under the playhead onto one canvas, bottom layer first, with per-clip opacity and scale (sliders for the selected clip, saved in the shared timeline). It has its own play button and clock. Audio plays from the top clip only (no mixing). `shortcut:` one hidden `<video>` per clip, so a short blank can show at 10 s chunk boundaries; no blend modes, effects or transitions. Canvas animation does not run in a hidden browser pane, so look at it with the pane open.
 
+Run-location toggle (toolbar, `/#poc`): Auto (browser when the device can, else cloud), Browser only, Cloud only. It applies to the audio proxy build and the Rust engine frame render. Browser only never falls back (no audio proxy / no render if the browser can't); Cloud only never uses the browser. Video proxies always build in the cloud and playback/compositing always run in the browser, because there is no browser video-proxy builder yet.
+
 Not built: browser-side video proxy building, audio mixing, compositing in the Rust engine / export, auth.
 `shortcut:` whole-file hashing and single-PUT upload (fine under about 1 GB); chunk playback swaps `<video src>` (small gaps possible, move to MSE).
 
@@ -60,6 +62,7 @@ Not built: browser-side video proxy building, audio mixing, compositing in the R
 | Audio sync | Played the clip in the player: across the chunk 1 to 2 boundary and after a seek | Audio about 0.07 s behind video throughout |
 | Timeline and layers | In the browser: click ruler to seek, hide a layer, drag a clip to another layer, drag onto a locked layer, move a layer down | Seek lands on the right chunk and offset, playhead follows playback, hidden layer is skipped, clip moved layers, locked layer refused the drag, order changed, timeline stayed valid |
 | Compositing | Top layer (25 s test clip, 50% opacity, 50% scale) over a bottom-layer clip, in the in-app browser | Both layers drawn bottom to top (seen in a screenshot); changing opacity changed the pixels; hiding the top layer dropped to 1 layer; playback ran the playhead and audio in step across a chunk boundary. Not covered: sliders to 0% and re-show gave inconsistent samples because the pane throttles animation |
+| Run-location toggle | In the in-app browser: upload in each mode; engine render in each mode (no WebGPU adapter here) | Cloud only: server built audio. Browser only and Auto: browser built audio. Engine: browser only rendered nothing and said why, cloud only rendered in the cloud (449 ms), auto fell back to the cloud (664 ms). Not tested: browser-only render on a device with WebGPU |
 
 ## Prototype tests (open `/#probes`)
 

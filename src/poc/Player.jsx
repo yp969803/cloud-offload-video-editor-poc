@@ -5,7 +5,7 @@ const SEG = 10 // keep equal to the server's chunk length
 const seg = (base, hash, i) => `${base}/${hash}/seg-${String(i).padStart(4, '0')}.mp4`
 
 // Plays the 360p proxy chunk by chunk. shortcut: swaps <video src> per chunk (no MSE), so a small gap between chunks is possible.
-export default function Player({ hash, chunks, ready, audio, base, seek, onTime }) {
+export default function Player({ hash, chunks, ready, audio, base, seek, onTime, mode }) {
   const v = useRef()
   const a = useRef()
   const [i, setI] = useState(0)
@@ -34,7 +34,7 @@ export default function Player({ hash, chunks, ready, audio, base, seek, onTime 
         onLoadedMetadata={(e) => { if (pending.current) { e.currentTarget.currentTime = pending.current; pending.current = 0 } }} style={{ width: '100%', background: '#000' }} />
       {audio && <audio ref={a} src={`${base}/${hash}/audio.m4a`} crossOrigin="anonymous" preload="auto" />}
       <small>chunk {i + 1}/{chunks}{ready ? '' : ' (more still building)'}{waiting ? ' · waiting for next chunk' : ''}</small>
-      <EnginePanel videoRef={v} />
+      <EnginePanel videoRef={v} mode={mode} />
     </div>
   )
 }

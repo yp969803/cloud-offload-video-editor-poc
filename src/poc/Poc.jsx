@@ -108,6 +108,7 @@ export default function Poc() {
   const { doc, online } = useDoc()
   const { tracks, clips, assets, versions } = maps(doc)
   const [sel, setSel] = useState(null)
+  const [mode, setMode] = useState('auto') // where work runs: 'auto' = browser when the device can, else cloud; 'browser' / 'cloud' force it
   const [t, setT] = useState(0) // playhead, seconds on the timeline
   const [seek, setSeek] = useState({ n: 0, s: 0 }) // request to jump the player: s = seconds into the selected clip
   const [msg, setMsg] = useState('')
@@ -138,11 +139,13 @@ export default function Poc() {
       setMsg('uploading...')
       const { url, audioUrl } = await (await fetch(`${API}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash, name: f.name }) })).json()
       // audio proxy is built in the browser while the original uploads; null means the cloud builds it instead
-      const audioTask = encodeAudio(f).then(async (blob) => blob && (await fetch(audioUrl, { method: 'PUT', body: blob })).ok)
+      const audioTask = mode === 'cloud' ? Promise.resolve(false) : encodeAudio(f).then(async (blob) => blob && (await fetch(audioUrl, { method: 'PUT', body: blob })).ok)
       const [put, browserAudio] = await Promise.all([fetch(url, { method: 'PUT', body: f }), audioTask.catch(() => false)])
       if (!put.ok) throw new Error(`upload failed ${put.status}`)
-      await fetch(`${API}/process`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash, audio: !!browserAudio }) })
-      setMsg(`uploaded; video proxies building in the cloud, audio ${browserAudio ? 'built in the browser' : 'built in the cloud'}`)
+      // 'none': browser-only mode and this browser cannot encode audio, so the cloud must not step in
+      const audio = browserAudio ? true : mode === 'browser' ? 'none' : false
+      await fetch(`${API}/process`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash, audio }) })
+      setMsg(`uploaded; video proxies building in the cloud, audio ${browserAudio ? 'built in the browser' : audio === 'none' ? 'not built (browser could not, browser-only mode)' : 'built in the cloud'}`)
     } catch (err) { setMsg(`error: ${err.message}`) }
   }
 
@@ -156,6 +159,11 @@ export default function Poc() {
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
         <label><input type="file" accept="video/*" onChange={onFile} /></label>
+        <label style={{ fontSize: 13 }}>Run work in{' '}
+          <select value={mode} onChange={(e) => setMode(e.target.value)}>
+            <option value="auto">Auto (browser if it can, else cloud)</option><option value="browser">Browser only</option><option value="cloud">Cloud only</option>
+          </select>
+        </label>
         <button onClick={() => addTrack(doc, `V${tracks.size + 1}`)}>Add track</button>
         <button onClick={() => snapshot(doc, prompt('Version name', 'Client cut') || 'Version')}>Save version</button>
       </div>
@@ -171,7 +179,7 @@ export default function Poc() {
             </div>
           )}
           <b>Single clip (engine)</b>
-        <Player seek={seek} hash={clip?.hash} chunks={asset?.chunks || 0} ready={asset?.status === 'ready'} audio={asset?.audio === 'ready'} base={`${S3}/proxy360/v1`} />
+        <Player mode={mode} seek={seek} hash={clip?.hash} chunks={asset?.chunks || 0} ready={asset?.status === 'ready'} audio={asset?.audio === 'ready'} base={`${S3}/proxy360/v1`} />
         </div>
         <div>
           <b>Versions</b> <small>(timeline only, no media copied)</small>

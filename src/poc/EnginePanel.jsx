@@ -31,7 +31,7 @@ const cloud = async (rgba, p) => {
 }
 
 // Renders the current video frame through the Rust/wgpu engine: in the browser (WASM + WebGPU) when available, else in the cloud.
-export default function EnginePanel({ videoRef }) {
+export default function EnginePanel({ videoRef, mode = 'auto' }) {
   const a = useRef(), b = useRef()
   const [p, setP] = useState({ tx: 0.2, ty: 0.1, scale: 0.6, opacity: 0.8 })
   const [out, setOut] = useState('')
@@ -41,16 +41,18 @@ export default function EnginePanel({ videoRef }) {
     try {
       const rgba = new Uint8Array(grab(videoRef.current)), lines = []
       let local
-      if (gpu) {
+      const inBrowser = mode !== 'cloud' && gpu
+      if (mode === 'browser' && !gpu) return setOut('browser-only mode: no WebGPU adapter on this device, nothing rendered')
+      if (inBrowser) {
         const e = await loadWasm(), t0 = performance.now()
         local = await e.render_frame(rgba, W, H, p.tx, p.ty, p.scale, p.opacity)
         lines.push(`browser: WASM+WebGPU render ${(performance.now() - t0).toFixed(0)} ms; wasm ${(e.bytes / 1024).toFixed(0)} KB, load+init ${e.ms.toFixed(0)} ms`)
         draw(a.current, local)
-      } else lines.push('browser: no WebGPU adapter, rendering in the cloud instead')
-      if (compare || !gpu) {
+      } else lines.push(mode === 'cloud' ? 'cloud-only mode: rendering in the cloud' : 'browser: no WebGPU adapter, rendering in the cloud instead')
+      if (compare || !inBrowser) {
         const t0 = performance.now(), remote = await cloud(rgba, p)
         lines.push(`cloud: native render ${(performance.now() - t0).toFixed(0)} ms (incl. round trip)`)
-        draw(gpu ? b.current : a.current, remote)
+        draw(inBrowser ? b.current : a.current, remote)
         if (local) {
           let max = 0, sum = 0
           for (let i = 0; i < local.length; i++) { const d = Math.abs(local[i] - remote[i]); if (d > max) max = d; sum += d }

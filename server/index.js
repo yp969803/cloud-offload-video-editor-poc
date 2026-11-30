@@ -36,7 +36,8 @@ const ffmpeg = (dir, args) => hasFfmpeg
   : spawn('docker', ['run', '--rm', '-v', `${dir}:/w`, '-w', '/w', '-u', `${process.getuid()}`, 'jrottenberg/ffmpeg:6.1-alpine', ...args])
 
 const jobs = new Map()
-async function process_(hash, browserAudio) {
+async function process_(hash, audioMode) { // audioMode: true = browser built it, 'none' = do not build, else build here
+  const browserAudio = audioMode === true
   if (jobs.has(hash)) return
   jobs.set(hash, true)
   const dir = path.join(WORK, hash)
@@ -50,7 +51,7 @@ async function process_(hash, browserAudio) {
     await pipeline(obj.Body, fs.createWriteStream(path.join(dir, 'in')))
     setAsset({ status: 'processing', chunks: 0 })
     // Audio proxy: one continuous encode (no segment seams) in parallel with the video. Skipped when the browser already built it.
-    const audioP = browserAudio ? Promise.resolve(setAsset({ audio: 'ready' })) : (async () => {
+    const audioP = audioMode === 'none' ? Promise.resolve(setAsset({ audio: 'none' })) : browserAudio ? Promise.resolve(setAsset({ audio: 'ready' })) : (async () => {
       const a = ffmpeg(dir, ['-y', '-i', 'in', '-vn', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', 'audio.m4a'])
       a.stderr.resume()
       // a non-zero exit also covers files with no audio track
@@ -117,7 +118,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/process') {
       const { hash, audio } = await body(req)
       if (!/^[0-9a-f]{64}$/.test(hash || '')) return json({ error: 'bad hash' }, 400)
-      process_(hash, audio === true) // runs in background; progress flows through the shared doc
+      process_(hash, audio) // runs in background; progress flows through the shared doc
       return json({ started: true })
     }
     if (req.method === 'POST' && req.url.startsWith('/render-frame')) {
