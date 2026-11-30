@@ -48,3 +48,7 @@ Not built: browser-side proxy building, audio proxy, auth.
 | Rust engine, cloud path | `POST /render-frame` | Output byte-identical to `engine-cli` |
 | Rust engine, WASM | `npm run engine` | 308 KB wasm (68 KB gzipped) |
 | Cloud fallback | Player in a browser without a WebGPU adapter | Frame rendered on the server in 128 ms including the round trip |
+
+## Prototype tests (open `/#probes`)
+
+Browser capability matrix (test 2), in-browser 360p all-intra proxy build speed (test 1, pick a video), cloud round trip (test 5, needs `npm run server`). Run on each machine/browser and copy the JSON. Not run yet.
