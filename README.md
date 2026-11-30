@@ -104,3 +104,34 @@ What it shows:
 - Audio is cheap in both places (16 to 41x real time in the browser).
 - Not measured: seek latency, composite frame rate, other browsers and devices, WebGPU, real AWS.
 
+## Seek latency and multi-layer playback
+
+Same machine and clips as above. The 360p proxy chunks come from local MinIO, so there is no real network time. Proxy chunks look the same whatever the source quality, so differences between clips below are mostly noise, not a quality effect.
+
+**Seek latency** (time from setting `currentTime` to the `seeked` event, 25 seeks each, in Chrome; the doc's target is under 100 ms):
+
+| Clip | Inside a loaded chunk: median / p95 | Jump to a new 10 s chunk: median / p95 / max |
+|---|---|---|
+| 180p | 55 / 130 ms | 116 / 267 / 432 ms |
+| 360p | 54 / 105 ms | 168 / 305 / 587 ms |
+| 720p | 53 / 85 ms | 133 / 301 / 303 ms |
+| 1080p | 36 / 70 ms | 113 / 175 / 191 ms |
+| 1920x800 | 44 / 74 ms | 161 / 229 / 268 ms |
+| 4K | 24 / 41 ms | 84 / 115 / 142 ms |
+
+Seeking within a loaded chunk meets the 100 ms target at the median; a few p95 values go over it on the 180p and 360p runs (130 and 105 ms). Jumping to a different chunk misses it, 84 to 168 ms at the median and up to 587 ms worst case, because the next chunk has to load and be opened first. `shortcut:` chunks are swapped as separate files, not streamed with MSE.
+
+**Several layers at once** (1, 2, 3, 4 and 6 proxy videos playing together for 8 s, plus the cost of drawing them into one canvas):
+
+| Layers | Draw cost per composite frame | Dropped frames | Pace |
+|---|---|---|---|
+| 1 | 1.1 ms | 0 | real time, 23.4 fps |
+| 2 | 6.0 ms | 0 | real time |
+| 3 | 5.3 ms | 0 | real time |
+| 4 | 8.2 ms | 0 | real time |
+| 6 | 9.5 ms (about 106 fps ceiling) | 0 | real time (5 at 24 fps, the 4K clip's proxy at 29.5 fps) |
+
+Six 360p layers decode in step at real time with no dropped frames, and drawing them costs under 10 ms a frame. Compositing the proxies is not the bottleneck on this machine.
+
+**Not measured:** the on-screen frame rate of the composite preview. The in-app browser pane was throttled (about 0.5 to 4 animation frames per second even with nothing running), so the number would have measured the throttle, not the compositor. Run `/#poc` with six layers in a normal browser window to get it. Draw cost was also timed without display sync, so it is an upper bound.
+
