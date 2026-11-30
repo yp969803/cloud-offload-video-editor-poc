@@ -88,10 +88,34 @@ export const addTrack = (doc, id, type = 'video') => {
 }
 
 export const addClip = (doc, id, c) => maps(doc).clips.set(id, c)
-export const moveClip = (doc, id, start) => {
+export const moveClip = (doc, id, start, track) => {
   const { clips } = maps(doc)
   const c = clips.get(id)
-  if (c) clips.set(id, { ...c, start: Math.max(0, start) })
+  if (c) clips.set(id, { ...c, start: Math.max(0, start), track: track ?? c.track })
+}
+
+// Per-clip look used by the compositor: {opacity 0..1, scale 0.1..1}.
+export const setClip = (doc, id, patch) => {
+  const { clips } = maps(doc)
+  const c = clips.get(id)
+  if (c) clips.set(id, { ...c, ...patch })
+}
+
+// Layers: a track is a layer; higher `order` is higher in the stack. hidden/locked are per-track flags.
+export const setTrack = (doc, id, patch) => {
+  const { tracks } = maps(doc)
+  const t = tracks.get(id)
+  if (t) tracks.set(id, { ...t, ...patch })
+}
+
+// dir -1 = down the stack, +1 = up. Swaps `order` with the neighbour (re-numbers first so orders are distinct).
+export const moveTrack = (doc, id, dir) => {
+  const { tracks } = maps(doc)
+  const list = [...tracks.entries()].sort((a, b) => a[1].order - b[1].order || (a[0] < b[0] ? -1 : 1))
+  const i = list.findIndex(([k]) => k === id), j = i + dir
+  if (i < 0 || j < 0 || j >= list.length) return
+  ;[list[i], list[j]] = [list[j], list[i]]
+  doc.transact(() => list.forEach(([k, t], n) => tracks.set(k, { ...t, order: n })))
 }
 
 export { Y }
